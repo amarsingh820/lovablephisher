@@ -1,0 +1,39 @@
+name: Auto-generate repo.json
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**.cs3"
+      - "generate_repo.py"
+      - ".github/workflows/build-repo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate repo.json
+        env:
+          GH_USER: ${{ github.repository_owner }}
+          GH_REPO: ${{ github.event.repository.name }}
+          GH_BRANCH: ${{ github.ref_name }}
+        run: python3 generate_repo.py
+      - name: Commit & push if changed
+        run: |
+          if [[ -n "$(git status --porcelain repo.json)" ]]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add repo.json
+            git commit -m "chore: regenerate repo.json [skip ci]"
+            git push
+          else
+            echo "repo.json unchanged"
+          fi
